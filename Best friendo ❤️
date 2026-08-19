@@ -1,0 +1,595 @@
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local LogService = game:GetService("LogService")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local player = Players.LocalPlayer
+
+-- // SETTINGS & THEME //
+local THEME = {
+	Background = Color3.fromRGB(0, 0, 0),
+	Sidebar = Color3.fromRGB(12, 12, 12),
+	Element = Color3.fromRGB(15, 15, 15),
+	Text = Color3.fromRGB(255, 255, 255),
+	TextDim = Color3.fromRGB(150, 150, 160),
+	Accent = Color3.fromRGB(255, 0, 0),
+	Error = Color3.fromRGB(255, 0, 0),
+	Success = Color3.fromRGB(0, 255, 0),
+	Font = Enum.Font.Gotham, 
+	FontBold = Enum.Font.GothamBold
+}
+
+-- Xeno Asset Logic
+local XENO_IMAGE = "rbxthumb://type=Asset&id=133532623071722&w=420&h=420"
+local autoExecEnabled = false
+
+-- // GUI CREATION //
+local gui = Instance.new("ScreenGui")
+gui.Name = "XenoModernGui"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = false
+gui.DisplayOrder = 9999
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+if RunService:IsStudio() then
+    gui.Parent = player:WaitForChild("PlayerGui")
+else
+    pcall(function()
+        gui.Parent = game:GetService("CoreGui")
+    end)
+    if not gui.Parent then gui.Parent = player:WaitForChild("PlayerGui") end
+end
+
+-- // UTILITIES //
+local function createCorner(p, r)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, r or 8)
+	c.Parent = p
+	return c
+end
+
+local function createStroke(p, color, thick, trans)
+	local s = Instance.new("UIStroke")
+	s.Color = color or Color3.fromRGB(255,255,255)
+	s.Transparency = trans or 0
+	s.Thickness = thick or 1
+	s.Parent = p
+	return s
+end
+
+-- // XENO STARTER BUTTON //
+local openBtn = Instance.new("ImageButton") 
+openBtn.Size = UDim2.fromOffset(60, 60)
+openBtn.Position = UDim2.new(0, 30, 0.5, -30)
+openBtn.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+openBtn.Image = XENO_IMAGE
+openBtn.AutoButtonColor = false
+openBtn.Parent = gui
+createCorner(openBtn, 12)
+createStroke(openBtn, Color3.fromRGB(255, 255, 255), 2, 0)
+
+-- Sexy Spin & Hover Animation
+openBtn.MouseEnter:Connect(function()
+	TweenService:Create(openBtn, TweenInfo.new(0.4, Enum.EasingStyle.Back), {
+		Rotation = 180, 
+		Size = UDim2.fromOffset(66, 66),
+		BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+	}):Play()
+end)
+openBtn.MouseLeave:Connect(function()
+	TweenService:Create(openBtn, TweenInfo.new(0.4, Enum.EasingStyle.Back), {
+		Rotation = 0, 
+		Size = UDim2.fromOffset(60, 60),
+		BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+	}):Play()
+end)
+
+-- // NOTIFICATION SYSTEM //
+local notifContainer = Instance.new("Frame")
+notifContainer.Size = UDim2.new(0, 250, 1, 0)
+notifContainer.Position = UDim2.new(1, -270, 0, 20)
+notifContainer.BackgroundTransparency = 1
+notifContainer.Parent = gui
+
+local function notify(title, msg, isError)
+	local notif = Instance.new("Frame")
+	notif.Size = UDim2.new(1, 0, 0, 0)
+	notif.BackgroundColor3 = THEME.Sidebar
+	notif.BorderSizePixel = 0
+	notif.ClipsDescendants = true
+	notif.Parent = notifContainer
+	
+	createCorner(notif, 6)
+	local s = createStroke(notif, isError and THEME.Error or THEME.Success, 1, 0.5)
+
+	local tLabel = Instance.new("TextLabel")
+	tLabel.Text = title
+	tLabel.Font = THEME.FontBold
+	tLabel.TextSize = 14
+	tLabel.TextColor3 = isError and THEME.Error or THEME.Success
+	tLabel.Size = UDim2.new(1, -20, 0, 20)
+	tLabel.Position = UDim2.new(0, 10, 0, 8)
+	tLabel.BackgroundTransparency = 1
+	tLabel.TextXAlignment = Enum.TextXAlignment.Left
+	tLabel.Parent = notif
+
+	local mLabel = Instance.new("TextLabel")
+	mLabel.Text = msg
+	mLabel.Font = THEME.Font
+	mLabel.TextSize = 12
+	mLabel.TextColor3 = THEME.Text
+	mLabel.Size = UDim2.new(1, -20, 0, 40)
+	mLabel.Position = UDim2.new(0, 10, 0, 28)
+	mLabel.BackgroundTransparency = 1
+	mLabel.TextXAlignment = Enum.TextXAlignment.Left
+	mLabel.TextWrapped = true
+	mLabel.TextYAlignment = Enum.TextYAlignment.Top
+	mLabel.Parent = notif
+
+	TweenService:Create(notif, TweenInfo.new(0.4, Enum.EasingStyle.Quart), {Size = UDim2.new(1, 0, 0, 80)}):Play()
+	
+	task.delay(4, function()
+		if not notif then return end
+		local out = TweenService:Create(notif, TweenInfo.new(0.4, Enum.EasingStyle.Quart), {Size = UDim2.new(1, 0, 0, 0)})
+		out:Play()
+		out.Completed:Wait()
+		notif:Destroy()
+	end)
+end
+
+-- // MAIN WINDOW //
+local main = Instance.new("Frame")
+main.Size = UDim2.fromOffset(480, 280)
+main.Position = UDim2.fromScale(0.5, 0.5)
+main.AnchorPoint = Vector2.new(0.5, 0.5)
+main.BackgroundColor3 = THEME.Background
+main.BorderSizePixel = 0
+main.Visible = false
+main.ClipsDescendants = true
+main.Parent = gui
+createCorner(main, 10)
+createStroke(main, Color3.fromRGB(255, 255, 255), 1, 0.2) 
+
+-- Top Bar
+local topBar = Instance.new("Frame")
+topBar.Size = UDim2.new(1,0,0,40)
+topBar.BackgroundColor3 = THEME.Sidebar
+topBar.BorderSizePixel = 0
+topBar.Parent = main
+
+-- Title with Xeno Icon
+local titleIcon = Instance.new("ImageLabel")
+titleIcon.Size = UDim2.fromOffset(24, 24)
+titleIcon.Position = UDim2.new(0, 10, 0, 8)
+titleIcon.BackgroundTransparency = 1
+titleIcon.Image = XENO_IMAGE
+titleIcon.Parent = topBar
+
+local titleLbl = Instance.new("TextLabel")
+titleLbl.Text = "XENO <font color='#ff0000'>Executor</font>"
+titleLbl.RichText = true
+titleLbl.Font = THEME.FontBold
+titleLbl.TextSize = 16
+titleLbl.TextColor3 = THEME.Text
+titleLbl.Size = UDim2.new(0,200,1,0)
+titleLbl.Position = UDim2.new(0,40,0,0) 
+titleLbl.BackgroundTransparency = 1
+titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+titleLbl.Parent = topBar
+
+-- Content Area
+local contentArea = Instance.new("Frame")
+contentArea.Size = UDim2.new(1,-100,1,-40)
+contentArea.Position = UDim2.new(0,100,0,40)
+contentArea.BackgroundTransparency = 1
+contentArea.Parent = main
+
+-- Tabs
+local tabContainer = Instance.new("Frame")
+tabContainer.Size = UDim2.new(0,100,1,-40)
+tabContainer.Position = UDim2.new(0,0,0,40)
+tabContainer.BackgroundColor3 = THEME.Sidebar
+tabContainer.BorderSizePixel = 0
+tabContainer.ZIndex = 2
+tabContainer.Parent = main
+
+local listLayout = Instance.new("UIListLayout")
+listLayout.SortOrder = Enum.SortOrder.LayoutOrder
+listLayout.Padding = UDim.new(0,5)
+listLayout.Parent = tabContainer
+
+local tabPadding = Instance.new("UIPadding")
+tabPadding.PaddingTop = UDim.new(0,10)
+tabPadding.Parent = tabContainer
+
+local function createTab(name,id)
+	local b = Instance.new("TextButton")
+	b.Name = id
+	b.Size = UDim2.new(1,0,0,35)
+	b.BackgroundTransparency = 1
+	b.Text = name
+	b.Font = THEME.Font
+	b.TextSize = 14
+	b.TextColor3 = THEME.TextDim
+	b.Parent = tabContainer
+	
+	local ind = Instance.new("Frame")
+	ind.Name = "Indicator"
+	ind.Size = UDim2.new(0,3,0.6,0)
+	ind.Position = UDim2.new(0,0,0.2,0)
+	ind.BackgroundColor3 = THEME.Accent
+	ind.BorderSizePixel = 0
+	ind.Visible = false
+	ind.Parent = b
+	
+	return b
+end
+
+local btnEditor = createTab("Editor","Editor")
+local btnConsole = createTab("Console","Console")
+local btnSave = createTab("Save / Load","Save")
+
+-- // AUTO EXECUTE UI //
+local toggleFrame = Instance.new("Frame")
+toggleFrame.Size = UDim2.new(1, 0, 0, 50)
+toggleFrame.Position = UDim2.new(0, 0, 1, -55)
+toggleFrame.BackgroundTransparency = 1
+toggleFrame.Parent = tabContainer.Parent
+
+local toggleTitle = Instance.new("TextLabel")
+toggleTitle.Size = UDim2.new(1, 0, 0, 20)
+toggleTitle.Text = "AUTO EXECUTE"
+toggleTitle.Font = THEME.FontBold
+toggleTitle.TextSize = 9
+toggleTitle.TextColor3 = THEME.TextDim
+toggleTitle.BackgroundTransparency = 1
+toggleTitle.Parent = toggleFrame
+
+local tContainer = Instance.new("TextButton")
+tContainer.Size = UDim2.new(0, 44, 0, 22)
+tContainer.Position = UDim2.new(0.5, -22, 0, 22)
+tContainer.BackgroundColor3 = THEME.Element
+tContainer.Text = ""
+tContainer.Parent = toggleFrame
+createCorner(tContainer, 11)
+local tStroke = createStroke(tContainer, Color3.fromRGB(40,40,40), 1)
+
+local tCircle = Instance.new("Frame")
+tCircle.Size = UDim2.new(0, 16, 0, 16)
+tCircle.Position = UDim2.new(0, 3, 0.5, -8)
+tCircle.BackgroundColor3 = Color3.fromRGB(150, 150, 150)
+tCircle.Parent = tContainer
+createCorner(tCircle, 10)
+
+tContainer.Activated:Connect(function()
+	autoExecEnabled = not autoExecEnabled
+	local targetPos = autoExecEnabled and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8)
+	local targetColor = autoExecEnabled and THEME.Success or Color3.fromRGB(150, 150, 150)
+	local strokeColor = autoExecEnabled and THEME.Success or Color3.fromRGB(40, 40, 40)
+	
+	TweenService:Create(tCircle, TweenInfo.new(0.3, Enum.EasingStyle.Back), {Position = targetPos, BackgroundColor3 = targetColor}):Play()
+	TweenService:Create(tStroke, TweenInfo.new(0.3), {Color = strokeColor}):Play()
+end)
+
+-- Shared Action Button Maker
+local function createActionBtn(text,color,xPos, parent)
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(0,80,1,0)
+	b.Position = xPos
+	b.BackgroundColor3 = THEME.Element
+	b.Text = text
+	b.Font = THEME.FontBold
+	b.TextColor3 = color
+	b.TextSize = 13
+	b.Parent = parent
+	createCorner(b,6)
+	return b
+end
+
+-- Editor Page
+local pageEditor = Instance.new("Frame")
+pageEditor.Size = UDim2.new(1,0,1,0)
+pageEditor.BackgroundTransparency = 1
+pageEditor.Parent = contentArea
+
+local scrollEdit = Instance.new("ScrollingFrame")
+scrollEdit.Size = UDim2.new(1,-10,1,-50)
+scrollEdit.Position = UDim2.new(0,5,0,5)
+scrollEdit.CanvasSize = UDim2.new(0,0,0,0)
+scrollEdit.AutomaticCanvasSize = Enum.AutomaticSize.Y
+scrollEdit.ScrollBarThickness = 4
+scrollEdit.ScrollBarImageColor3 = THEME.Accent
+scrollEdit.BackgroundTransparency = 1
+scrollEdit.BorderSizePixel = 0
+scrollEdit.Parent = pageEditor
+
+local editorBox = Instance.new("TextBox")
+editorBox.Size = UDim2.new(1,0,1,0)
+editorBox.AutomaticSize = Enum.AutomaticSize.Y
+editorBox.Text = "-- Welcome to XENO's executor\nprint('Hello World')"
+editorBox.TextColor3 = THEME.Text
+editorBox.PlaceholderText = "Write script here..."
+editorBox.Font = Enum.Font.Code
+editorBox.TextSize = 14
+editorBox.MultiLine = true
+editorBox.ClearTextOnFocus = false
+editorBox.TextXAlignment = Enum.TextXAlignment.Left
+editorBox.TextYAlignment = Enum.TextYAlignment.Top
+editorBox.BackgroundTransparency = 1
+editorBox.Parent = scrollEdit
+
+local editorControlBar = Instance.new("Frame")
+editorControlBar.Size = UDim2.new(1,-10,0,35)
+editorControlBar.Position = UDim2.new(0,5,1,-40)
+editorControlBar.BackgroundTransparency = 1
+editorControlBar.Parent = pageEditor
+
+local btnExec = createActionBtn("EXECUTE", THEME.Accent, UDim2.new(1,-80,0,0), editorControlBar)
+local btnClear = createActionBtn("CLEAR", Color3.fromRGB(255,255,255), UDim2.new(1,-170,0,0), editorControlBar)
+
+-- Console logic
+local pageConsole = Instance.new("Frame")
+pageConsole.Size = UDim2.new(1,0,1,0)
+pageConsole.BackgroundTransparency = 1
+pageConsole.Visible = false
+pageConsole.Parent = contentArea
+
+local scrollConsole = Instance.new("ScrollingFrame")
+scrollConsole.Size = UDim2.new(1,-10,1,-50)
+scrollConsole.Position = UDim2.new(0,5,0,5)
+scrollConsole.CanvasSize = UDim2.new(0,0,0,0)
+scrollConsole.AutomaticCanvasSize = Enum.AutomaticSize.Y
+scrollConsole.ScrollBarThickness = 4
+scrollConsole.ScrollBarImageColor3 = THEME.Accent
+scrollConsole.BackgroundTransparency = 1
+scrollConsole.BorderSizePixel = 0
+scrollConsole.Parent = pageConsole
+
+local consoleBox = Instance.new("TextBox")
+consoleBox.Size = UDim2.new(1,0,1,0)
+consoleBox.AutomaticSize = Enum.AutomaticSize.Y
+consoleBox.Text = ""
+consoleBox.TextColor3 = Color3.fromRGB(0,255,0)
+consoleBox.TextEditable = false
+consoleBox.Font = Enum.Font.Code
+consoleBox.TextSize = 14
+consoleBox.MultiLine = true
+consoleBox.TextXAlignment = Enum.TextXAlignment.Left
+consoleBox.TextYAlignment = Enum.TextYAlignment.Top
+consoleBox.BackgroundTransparency = 1
+consoleBox.Parent = scrollConsole
+
+local consoleControlBar = Instance.new("Frame")
+consoleControlBar.Size = UDim2.new(1,-10,0,35)
+consoleControlBar.Position = UDim2.new(0,5,1,-40)
+consoleControlBar.BackgroundTransparency = 1
+consoleControlBar.Parent = pageConsole
+
+local btnClearConsole = createActionBtn("CLEAR", Color3.fromRGB(255,255,255), UDim2.new(1,-80,0,0), consoleControlBar)
+
+-- Save Page UI
+local pageSave = Instance.new("Frame")
+pageSave.Size = UDim2.new(1,0,1,0)
+pageSave.BackgroundTransparency = 1
+pageSave.Visible = false
+pageSave.Parent = contentArea
+
+local saveInput = Instance.new("TextBox")
+saveInput.Size = UDim2.new(1,-100,0,30)
+saveInput.Position = UDim2.new(0,5,0,5)
+saveInput.BackgroundColor3 = THEME.Element
+saveInput.PlaceholderText = "Script Name (e.g. fly.lua)"
+saveInput.TextColor3 = THEME.Text
+saveInput.Font = THEME.Font
+saveInput.Text = ""
+saveInput.Parent = pageSave
+createCorner(saveInput, 6)
+
+local btnSaveScript = createActionBtn("SAVE", THEME.Success, UDim2.new(1,-85,0,5), pageSave)
+btnSaveScript.Size = UDim2.new(0,80,0,30)
+
+local fileScroll = Instance.new("ScrollingFrame")
+fileScroll.Size = UDim2.new(1,-10,1,-50)
+fileScroll.Position = UDim2.new(0,5,0,45)
+fileScroll.BackgroundTransparency = 1
+fileScroll.ScrollBarThickness = 2
+fileScroll.Parent = pageSave
+local fileList = Instance.new("UIListLayout")
+fileList.Padding = UDim.new(0,2)
+fileList.Parent = fileScroll
+
+-- // FILE SYSTEM FUNCTIONS //
+local function refreshFiles()
+    for _, child in pairs(fileScroll:GetChildren()) do if child:IsA("Frame") then child:Destroy() end end
+    
+    -- Starter script logic
+    if writefile and isfile and not isfile("Infinite_Yield.lua") then
+        writefile("Infinite_Yield.lua", 'loadstring(game:HttpGet("https://rawscripts.net/raw/Universal-Script-Infinite-Yield-103863"))()')
+    end
+
+    if listfiles then
+        for _, name in pairs(listfiles("")) do
+            if name:sub(-4) == ".lua" or name:sub(-4) == ".txt" then
+                local entry = Instance.new("Frame")
+                entry.Size = UDim2.new(1,-10,0,30)
+                entry.BackgroundColor3 = THEME.Sidebar
+                entry.Parent = fileScroll
+                createCorner(entry, 4)
+
+                local fileName = Instance.new("TextLabel")
+                fileName.Size = UDim2.new(1,-130,1,0)
+                fileName.BackgroundTransparency = 1
+                fileName.Text = "  " .. name
+                fileName.Font = THEME.Font
+                fileName.TextColor3 = THEME.TextDim
+                fileName.TextSize = 13
+                fileName.TextXAlignment = Enum.TextXAlignment.Left
+                fileName.Parent = entry
+                
+                -- LOAD BUTTON (GREEN)
+                local loadBtn = Instance.new("TextButton")
+                loadBtn.Size = UDim2.new(0,55,0,24)
+                loadBtn.Position = UDim2.new(1,-120,0.5,-12)
+                loadBtn.BackgroundColor3 = THEME.Element
+                loadBtn.Text = "LOAD"
+                loadBtn.Font = THEME.FontBold
+                loadBtn.TextColor3 = Color3.fromRGB(0, 255, 0)
+                loadBtn.TextSize = 10
+                loadBtn.Parent = entry
+                createCorner(loadBtn, 4)
+
+                -- DELETE BUTTON (RED)
+                local delBtn = Instance.new("TextButton")
+                delBtn.Size = UDim2.new(0,55,0,24)
+                delBtn.Position = UDim2.new(1,-60,0.5,-12)
+                delBtn.BackgroundColor3 = THEME.Element
+                delBtn.Text = "DELETE"
+                delBtn.Font = THEME.FontBold
+                delBtn.TextColor3 = THEME.Error
+                delBtn.TextSize = 10
+                delBtn.Parent = entry
+                createCorner(delBtn, 4)
+
+                loadBtn.Activated:Connect(function()
+                    if readfile then
+                        local content = readfile(name)
+                        if autoExecEnabled then
+                            local func, err = loadstring(content)
+                            if func then task.spawn(func) notify("Executed", name, false) else notify("Error", err, true) end
+                        else
+                            editorBox.Text = content
+                            notify("Loaded", "File: " .. name, false)
+                        end
+                    end
+                end)
+
+                delBtn.Activated:Connect(function()
+                    if delfile then
+                        delfile(name)
+                        notify("Deleted", name .. " removed.", true)
+                        refreshFiles()
+                    end
+                end)
+            end
+        end
+    end
+end
+
+btnSaveScript.Activated:Connect(function()
+    local name = saveInput.Text
+    if name == "" then notify("Error", "Name required", true) return end
+    if not name:find("%.lua$") and not name:find("%.txt$") then name = name .. ".lua" end
+    if writefile then
+        writefile(name, editorBox.Text)
+        notify("Saved", name .. " has been saved.", false)
+        refreshFiles()
+    else
+        notify("Error", "Executor doesn't support writefile", true)
+    end
+end)
+
+-- Logic
+local currentTab = "Editor"
+local function switchTab(tabName)
+	currentTab = tabName
+	for _,btn in pairs(tabContainer:GetChildren()) do
+		if btn:IsA("TextButton") then
+			if btn.Name == tabName then
+				btn.TextColor3 = THEME.Text
+				btn.Indicator.Visible = true
+			else
+				btn.TextColor3 = THEME.TextDim
+				btn.Indicator.Visible = false
+			end
+		end
+	end
+	pageEditor.Visible = (tabName == "Editor")
+	pageConsole.Visible = (tabName == "Console")
+    pageSave.Visible = (tabName == "Save")
+    if tabName == "Save" then refreshFiles() end
+end
+
+btnEditor.Activated:Connect(function() switchTab("Editor") end)
+btnConsole.Activated:Connect(function() switchTab("Console") end)
+btnSave.Activated:Connect(function() switchTab("Save") end)
+
+btnExec.Activated:Connect(function()
+	local scriptSrc = editorBox.Text
+	if scriptSrc == "" then return end
+	local func, compileErr = loadstring(scriptSrc)
+	if not func then
+		notify("Syntax Error", compileErr, true)
+		return
+	end
+	local success, runErr = pcall(function() task.spawn(func) end)
+	if success then notify("Success", "Script executed.", false) else notify("Runtime Error", tostring(runErr), true) end
+end)
+
+btnClear.Activated:Connect(function() editorBox.Text = "" end)
+btnClearConsole.Activated:Connect(function() consoleBox.Text = "" end)
+
+LogService.MessageOut:Connect(function(msg,type)
+	if type == Enum.MessageType.MessageError then
+		consoleBox.Text ..= "[ERROR]: "..msg.."\n"
+	else
+		consoleBox.Text ..= "[INFO]: "..msg.."\n"
+	end
+    scrollConsole.CanvasPosition = Vector2.new(0, 99999)
+end)
+
+-- // FIXED DRAGGING LOGIC //
+local dragging, dragStart, startPos
+topBar.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragStart = input.Position
+		startPos = main.Position
+		
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				dragging = false
+			end
+		end)
+	end
+end)
+
+UIS.InputChanged:Connect(function(input)
+	if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+		local delta = input.Position - dragStart
+		main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+	end
+end)
+
+-- // TOGGLE SCRIPT //
+local isOpen = false
+openBtn.Activated:Connect(function()
+	isOpen = not isOpen
+	
+	if isOpen then
+		main.Visible = true
+		main.BackgroundTransparency = 1
+		for _, v in pairs(main:GetChildren()) do
+			if v:IsA("GuiObject") then
+				v.Visible = false
+			end
+		end
+		
+		local tween = TweenService:Create(main, TweenInfo.new(0.3), {BackgroundTransparency = 0})
+		tween:Play()
+		tween.Completed:Wait()
+		
+		for _, v in pairs(main:GetChildren()) do
+			if v:IsA("GuiObject") then
+				v.Visible = true
+				if v:IsA("Frame") and v.Name == "Indicator" then
+					v.Visible = false
+				end
+			end
+		end
+		switchTab(currentTab)
+	else
+		main.Visible = false
+	end
+end)
+
+switchTab("Editor")
+notify("System Status: Active", "Client: Active 🟢                             -----                            Executor Injected Successfully💉", false)
